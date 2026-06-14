@@ -1,0 +1,19 @@
+# Override that swaps the backend image to the CUDA build and grants it access
+# to all available NVIDIA GPUs.
+#
+# Requires `nvidia-container-toolkit` on the host. CPU-only hosts (Mac M-series
+# dev, plain Ubuntu) should NOT include this file — `docker compose -f
+# docker-compose.yml up` already runs the slim CPU image.
+
+services:
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

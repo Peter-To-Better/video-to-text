@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | { read -r f; case \"$f\" in */backend/*.py) backend=\"${f%/backend/*}/backend\"; if [ -x \"$backend/.venv/bin/ruff\" ]; then \"$backend/.venv/bin/ruff\" format \"$f\" && \"$backend/.venv/bin/ruff\" check --fix \"$f\"; else uvx ruff format \"$f\" && uvx ruff check --fix \"$f\"; fi;; esac; } 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

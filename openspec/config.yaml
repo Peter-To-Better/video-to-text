@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Project: a self-hostable web platform that transcribes uploaded videos into SRT / TXT / JSON subtitle outputs using open-source Whisper.
+
+  Tech stack:
+  - Frontend: React 18, Vite, TypeScript, Tailwind CSS, TanStack Query, react-dropzone.
+  - Backend: Python 3.11, FastAPI, faster-whisper (CTranslate2 Whisper), ffmpeg.
+  - Infra: docker-compose, single-host deploy.
+
+  User-facing language: Traditional Chinese (zh-TW) for all frontend UI, frontend errors, and API `error` fields. Server logs stay in English. No i18n library — strings inlined.
+
+  Frontend coding conventions:
+  - **File names use kebab-case** for every file in the React app, including component files (e.g. `upload-zone.tsx`, `job-progress.tsx`, `use-job.ts`, `download-panel.tsx`). PascalCase export names inside those files remain unchanged (e.g. `export function UploadZone()`).
+  - **Minimize useEffect.** Before reaching for `useEffect`, check if the value can be (a) derived directly in render from props/state, (b) memoised with `useMemo`, or (c) handled inside an event handler. `useEffect` is reserved for synchronising React with an external system (DOM API, network subscription, focus management) — not for data flow between React components.
+  - **Prefer `useMemo`** for non-trivial computations and for stabilising object / array / callback references that are passed to child components or used in other hooks' dependency arrays. Pair with `useCallback` when the value is a function passed to a memoised child.
+  - **Decompose components.** Aim for components that fit on one screen (~150 lines). When a single component renders multiple distinct concerns (e.g. an upload form *and* its progress display *and* its result panel) or owns more than one independent state machine, split it into smaller components and lift shared state up only as far as needed.
+  - These conventions are enforced where possible by ESLint (`unicorn/filename-case: kebabCase`, `react-hooks/exhaustive-deps: error`, `max-lines-per-function: warn`) and reviewed manually otherwise.
+
+  Backend coding conventions:
+  - File names use `snake_case` per Python standard (e.g. `app/jobs/store.py`, `app/subtitles/layout.py`).
+  - Module structure: `app/<capability>/<module>.py` (e.g. `app/jobs/`, `app/subtitles/`, `app/audio/`).
+  - User-facing API `error` strings are zh-TW; log messages and exception types stay English.
+
+rules:
+  proposal:
+    - "Keep the proposal under ~2 pages of markdown."
+    - "Always list explicit Non-Goals when the change scope is ambiguous."
+  design:
+    - "Each technical decision must state the alternative(s) considered and why they were rejected."
+  tasks:
+    - "Tasks must be small enough to complete in one focused session (~1–2 hours)."
+    - "Every behaviour change covered by a spec must have a corresponding implementation task and a verification task."

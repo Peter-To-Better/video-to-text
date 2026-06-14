@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# Husky pre-commit hook — runs lint-staged so ESLint failures block commits.
+cd "$(dirname "$0")/.."
+npx lint-staged
