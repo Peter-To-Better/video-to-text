@@ -7,8 +7,6 @@
 - 多架構：M1/M2 Mac、Ubuntu CPU、Ubuntu + NVIDIA GPU 皆可
 - 介面繁體中文，自帶中英混雜內容的最佳化建議
 
-> ⚠️ **本平台不含任何身份驗證機制。** 任何能存取到 URL 的人都可以用你的機器運算。請放在 VPN、`localhost`、或在 reverse proxy 上加 basic auth 後再對外公開。
-
 ---
 
 ## 目錄
@@ -34,7 +32,7 @@
 ## 快速開始
 
 ```bash
-git clone <this-repo> video-to-text
+git clone https://github.com/Peter-To-Better/video-to-text
 cd video-to-text
 cp .env.example .env
 docker compose -f infra/docker-compose.yml up -d
@@ -74,16 +72,16 @@ flowchart LR
 
 ### 技術選型
 
-| 層 | 選用 | 為什麼 |
-|---|---|---|
-| **前端** | React 18、Vite、TypeScript、Tailwind、TanStack Query、react-dropzone | SPA 體驗最直接；TanStack Query 的 `refetchInterval` 內建解決輪詢，省掉自己寫 `useEffect` |
-| **後端 API** | FastAPI、Uvicorn、Pydantic v2 | Async 原生、自帶 OpenAPI、跟 worker 共用同一個 process |
-| **推論引擎** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（CTranslate2 重寫的 Whisper） | 比原版 Whisper 快 ~4×、記憶體用更少；同樣的權重檔；支援 CPU + GPU |
-| **音訊預處理** | ffmpeg / ffprobe | 把任何容器（mp4、mov、mkv、webm、mp3、wav、m4a）統一抽成 16 kHz mono PCM wav，方便丟給 Whisper |
-| **靜音偵測** | Silero VAD（faster-whisper 內建） | 在丟給模型前先剔除靜音段，**大幅減少 Whisper 的幻覺輸出** |
-| **任務佇列** | `asyncio.Queue`（process-internal） | 自架單一使用者場景不需要 Redis / Celery；同 process 直接傳 job id 最簡單 |
-| **儲存** | 本機檔案系統（`JOBS_DIR`） | 單機部署不需要 S3；ffmpeg 跟 Whisper 都要本機檔案存取 |
-| **部署** | Docker Compose（CPU baseline + 可選 GPU override） | 一行 `docker compose up` 跑起來；GPU 是 opt-in override，CPU 環境零摩擦 |
+| 層             | 選用                                                                                      | 為什麼                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **前端**       | React 18、Vite、TypeScript、Tailwind、TanStack Query、react-dropzone                      | SPA 體驗最直接；TanStack Query 的 `refetchInterval` 內建解決輪詢，省掉自己寫 `useEffect`       |
+| **後端 API**   | FastAPI、Uvicorn、Pydantic v2                                                             | Async 原生、自帶 OpenAPI、跟 worker 共用同一個 process                                         |
+| **推論引擎**   | [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（CTranslate2 重寫的 Whisper） | 比原版 Whisper 快 ~4×、記憶體用更少；同樣的權重檔；支援 CPU + GPU                              |
+| **音訊預處理** | ffmpeg / ffprobe                                                                          | 把任何容器（mp4、mov、mkv、webm、mp3、wav、m4a）統一抽成 16 kHz mono PCM wav，方便丟給 Whisper |
+| **靜音偵測**   | Silero VAD（faster-whisper 內建）                                                         | 在丟給模型前先剔除靜音段，**大幅減少 Whisper 的幻覺輸出**                                      |
+| **任務佇列**   | `asyncio.Queue`（process-internal）                                                       | 自架單一使用者場景不需要 Redis / Celery；同 process 直接傳 job id 最簡單                       |
+| **儲存**       | 本機檔案系統（`JOBS_DIR`）                                                                | 單機部署不需要 S3；ffmpeg 跟 Whisper 都要本機檔案存取                                          |
+| **部署**       | Docker Compose（CPU baseline + 可選 GPU override）                                        | 一行 `docker compose up` 跑起來；GPU 是 opt-in override，CPU 環境零摩擦                        |
 
 ---
 
@@ -161,13 +159,13 @@ stateDiagram-v2
 
 Whisper 釋出了 5 個尺寸的模型。本平台**伺服器接受全部 5 個**，但 UI dropdown 只顯示 `medium` 跟 `large-v3`（一般使用者不需要再下三個選項）。要用 `tiny` / `base` / `small` 可以透過 `.env` 設定 `DEFAULT_MODEL`。
 
-| 模型 | 權重大小 | 記憶體需求 | CPU 速度 (M1) | GPU 速度 (RTX 3090) | 中文準確度 | 英文準確度 | 預設曝光於 UI |
-|---|---|---|---|---|---|---|---|
-| `tiny` | ~75 MB | ~1 GB | ~10× 即時 | ~50× 即時 | 差（WER ~50%） | 中（WER ~15%） | ❌ 需透過 env |
-| `base` | ~140 MB | ~1.5 GB | ~7× 即時 | ~40× 即時 | 一般（WER ~35%） | 不錯（WER ~10%） | ❌ 需透過 env |
-| `small` | ~500 MB | ~2 GB | ~3× 即時 | ~25× 即時 | 不錯（WER ~20%） | 好（WER ~8%） | ❌ 需透過 env |
-| `medium` | ~1.5 GB | ~5 GB | ~1× 即時 | ~12× 即時 | **好**（WER ~12%） | **很好**（WER ~6%） | ✅ 預設 |
-| `large-v3` | ~3 GB | ~10 GB | ~0.1× 即時 | ~5× 即時 | **頂級**（WER ~7%） | **頂級**（WER ~4%） | ✅ 高品質選項 |
+| 模型       | 權重大小 | 記憶體需求 | CPU 速度 (M1) | GPU 速度 (RTX 3090) | 中文準確度          | 英文準確度          | 預設曝光於 UI |
+| ---------- | -------- | ---------- | ------------- | ------------------- | ------------------- | ------------------- | ------------- |
+| `tiny`     | ~75 MB   | ~1 GB      | ~10× 即時     | ~50× 即時           | 差（WER ~50%）      | 中（WER ~15%）      | ❌ 需透過 env |
+| `base`     | ~140 MB  | ~1.5 GB    | ~7× 即時      | ~40× 即時           | 一般（WER ~35%）    | 不錯（WER ~10%）    | ❌ 需透過 env |
+| `small`    | ~500 MB  | ~2 GB      | ~3× 即時      | ~25× 即時           | 不錯（WER ~20%）    | 好（WER ~8%）       | ❌ 需透過 env |
+| `medium`   | ~1.5 GB  | ~5 GB      | ~1× 即時      | ~12× 即時           | **好**（WER ~12%）  | **很好**（WER ~6%） | ✅ 預設       |
+| `large-v3` | ~3 GB    | ~10 GB     | ~0.1× 即時    | ~5× 即時            | **頂級**（WER ~7%） | **頂級**（WER ~4%） | ✅ 高品質選項 |
 
 **速度欄位是「× 即時」**：例如 `medium` CPU `~1× 即時` = 10 分鐘音訊大約跑 10 分鐘；`large-v3` CPU `~0.1× 即時` = 10 分鐘音訊大約跑 100 分鐘。
 
@@ -175,13 +173,13 @@ Whisper 釋出了 5 個尺寸的模型。本平台**伺服器接受全部 5 個*
 
 ### 各模型的關鍵特性
 
-| 模型 | 強項 | 弱項 |
-|---|---|---|
-| `tiny` | 極快、可在 Raspberry Pi 跑 | 中文幾乎不可用；連專有名詞都會錯 |
-| `base` | 英文短句堪用 | 中文表現崩潰；長句結構容易亂 |
-| `small` | 速度跟品質的甜蜜點（純英文內容） | 中文有點吃力，技術術語常拼錯 |
-| `medium` | **中文已可實用**；CPU 也跑得動；GPU 上很快 | 對重口音、極快語速、罕見詞彙不穩 |
-| `large-v3` | **目前開源最強**；中英混雜、口音、術語都頂；訓練資料含 2023 年新詞 | 慢、吃 GPU；沒 GPU 跑要等很久 |
+| 模型       | 強項                                                               | 弱項                             |
+| ---------- | ------------------------------------------------------------------ | -------------------------------- |
+| `tiny`     | 極快、可在 Raspberry Pi 跑                                         | 中文幾乎不可用；連專有名詞都會錯 |
+| `base`     | 英文短句堪用                                                       | 中文表現崩潰；長句結構容易亂     |
+| `small`    | 速度跟品質的甜蜜點（純英文內容）                                   | 中文有點吃力，技術術語常拼錯     |
+| `medium`   | **中文已可實用**；CPU 也跑得動；GPU 上很快                         | 對重口音、極快語速、罕見詞彙不穩 |
+| `large-v3` | **目前開源最強**；中英混雜、口音、術語都頂；訓練資料含 2023 年新詞 | 慢、吃 GPU；沒 GPU 跑要等很久    |
 
 ---
 
@@ -204,15 +202,15 @@ flowchart TD
 
 ### 實際場景對照表
 
-| 情境 | 推薦模型 | 補充設定 |
-|---|---|---|
+| 情境                                  | 推薦模型                                | 補充設定                      |
+| ------------------------------------- | --------------------------------------- | ----------------------------- |
 | YouTube 影片做字幕（中文 + 英文術語） | `large-v3`（GPU）<br>或 `medium`（CPU） | 留 `WHISPER_VAD_ENABLED=true` |
-| Podcast 逐字稿（單人講話、純中文） | `medium` | 設 `language=zh` 跳過偵測 |
-| 會議錄音逐字稿（多人、口音重） | `large-v3` | 不要關 VAD |
-| 教學影片（清晰、慢速、有專業術語） | `large-v3` | 一定用 large-v3，術語很關鍵 |
-| 快速 demo / 測試串接 | `tiny` 或 `small` | `DEFAULT_MODEL=tiny` 跑超快 |
-| 長影片夜間批次（沒人盯）| `large-v3` | `JOB_TIMEOUT_SECONDS=0` |
-| Raspberry Pi / 邊緣裝置 | `tiny` 或 `base` | 注意記憶體 |
+| Podcast 逐字稿（單人講話、純中文）    | `medium`                                | 設 `language=zh` 跳過偵測     |
+| 會議錄音逐字稿（多人、口音重）        | `large-v3`                              | 不要關 VAD                    |
+| 教學影片（清晰、慢速、有專業術語）    | `large-v3`                              | 一定用 large-v3，術語很關鍵   |
+| 快速 demo / 測試串接                  | `tiny` 或 `small`                       | `DEFAULT_MODEL=tiny` 跑超快   |
+| 長影片夜間批次（沒人盯）              | `large-v3`                              | `JOB_TIMEOUT_SECONDS=0`       |
+| Raspberry Pi / 邊緣裝置               | `tiny` 或 `base`                        | 注意記憶體                    |
 
 ### 重點觀察
 
@@ -227,17 +225,17 @@ flowchart TD
 
 把上面的「模型比較表」反過來看 — **手上的硬體適合跑哪些模型 / 速度體感如何**。表內速度是粗略指標（× 即時），實際會因 batch、靜音比例、語言、量化設定變動。
 
-| 硬體層級 | 規格代表 | 推薦模型 | 主要瓶頸 | 預估速度 |
-|---|---|---|---|---|
-| 邊緣 / 教學用 | Raspberry Pi 4/5（4–8 GB） | `tiny` | 記憶體 + CPU | tiny ≈ 0.3–0.5× |
-| 一般筆電 CPU | Intel i5/i7、AMD Ryzen 5/7、8–16 GB RAM | `small` / `medium` | CPU 單執行緒 | small 2× · medium 0.5× |
-| **MacBook M1/M2/M3（Docker CPU）** | M1 8/16 GB、M2/M3 同級 | `small` / `medium` | Docker 只給 CPU（見下節） | medium 1× · large 0.1× |
-| MacBook M-series（原生 Metal） | 用 [WhisperKit](https://github.com/argmaxinc/WhisperKit) / [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) | `medium` / `large-v3` | Apple Silicon GPU | medium 6× · large 1.5× *（不在本平台 scope）* |
-| 桌面 GPU 入門 | RTX 3060 12 GB | `large-v3`（fp16） | VRAM 剛好 | large 3× |
-| 桌面 GPU 主流 | RTX 3090 / 4070 Ti / 4080（16–24 GB） | `large-v3`（fp16） | 充裕 | large 5× |
-| 桌面 GPU 高階 | RTX 4090（24 GB） | `large-v3` batched | 通常 IO bound | large 8–10× |
-| Server GPU | NVIDIA T4（16 GB） | `large-v3`（int8） | VRAM 中等 | large 3–4× |
-| Datacenter GPU | A100 40/80 GB · H100 | `large-v3` 大 batch | 幾乎沒有 | large 15× 以上 |
+| 硬體層級                           | 規格代表                                                                                                                               | 推薦模型              | 主要瓶頸                  | 預估速度                                      |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------- | --------------------------------------------- |
+| 邊緣 / 教學用                      | Raspberry Pi 4/5（4–8 GB）                                                                                                             | `tiny`                | 記憶體 + CPU              | tiny ≈ 0.3–0.5×                               |
+| 一般筆電 CPU                       | Intel i5/i7、AMD Ryzen 5/7、8–16 GB RAM                                                                                                | `small` / `medium`    | CPU 單執行緒              | small 2× · medium 0.5×                        |
+| **MacBook M1/M2/M3（Docker CPU）** | M1 8/16 GB、M2/M3 同級                                                                                                                 | `small` / `medium`    | Docker 只給 CPU（見下節） | medium 1× · large 0.1×                        |
+| MacBook M-series（原生 Metal）     | 用 [WhisperKit](https://github.com/argmaxinc/WhisperKit) / [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) | `medium` / `large-v3` | Apple Silicon GPU         | medium 6× · large 1.5× _（不在本平台 scope）_ |
+| 桌面 GPU 入門                      | RTX 3060 12 GB                                                                                                                         | `large-v3`（fp16）    | VRAM 剛好                 | large 3×                                      |
+| 桌面 GPU 主流                      | RTX 3090 / 4070 Ti / 4080（16–24 GB）                                                                                                  | `large-v3`（fp16）    | 充裕                      | large 5×                                      |
+| 桌面 GPU 高階                      | RTX 4090（24 GB）                                                                                                                      | `large-v3` batched    | 通常 IO bound             | large 8–10×                                   |
+| Server GPU                         | NVIDIA T4（16 GB）                                                                                                                     | `large-v3`（int8）    | VRAM 中等                 | large 3–4×                                    |
+| Datacenter GPU                     | A100 40/80 GB · H100                                                                                                                   | `large-v3` 大 batch   | 幾乎沒有                  | large 15× 以上                                |
 
 ### 不同硬體上的「效果」差別在哪？
 
@@ -266,62 +264,62 @@ flowchart TD
 
 每 job 在不同模型 + 硬體上的處理時間粗估：
 
-| 模型 + GPU | 10 min 影片 | 60 min 影片 |
-|---|---|---|
-| `large-v3` + NVIDIA T4 | ~3 min | ~18 min |
-| `large-v3` + NVIDIA L4 | ~2 min | ~12 min |
-| `large-v3` + NVIDIA L40S | ~1 min | ~6 min |
-| `large-v3` + NVIDIA A100 | ~40 s | ~4 min |
-| `medium` + NVIDIA T4 | ~1.5 min | ~9 min |
-| `medium` + NVIDIA L4 | ~50 s | ~5 min |
+| 模型 + GPU               | 10 min 影片 | 60 min 影片 |
+| ------------------------ | ----------- | ----------- |
+| `large-v3` + NVIDIA T4   | ~3 min      | ~18 min     |
+| `large-v3` + NVIDIA L4   | ~2 min      | ~12 min     |
+| `large-v3` + NVIDIA L40S | ~1 min      | ~6 min      |
+| `large-v3` + NVIDIA A100 | ~40 s       | ~4 min      |
+| `medium` + NVIDIA T4     | ~1.5 min    | ~9 min      |
+| `medium` + NVIDIA L4     | ~50 s       | ~5 min      |
 
 ### Tier 1 — 輕量 production
 
 **適用**：內部小組工具、每日 < 50 jobs、平均影片 ≤ 30 分鐘、可接受 5 分鐘排隊。
 
-| 項目 | 規格 |
-|---|---|
-| GPU | **NVIDIA T4 16GB** 或 **NVIDIA L4 24GB**（推薦 L4，能效跟推論吞吐都更好） |
-| CPU | 8 vCPU（Intel Xeon Silver / AMD EPYC 7xx3 同級） |
-| RAM | 32 GB DDR4/DDR5 ECC |
-| 系統碟 | 100 GB NVMe SSD |
-| 工作碟 | 200 GB NVMe SSD（給 `JOBS_DIR` + `MODEL_CACHE_DIR`） |
-| 網路 | 1 Gbps |
-| 雲端對應 | AWS `g4dn.xlarge` (T4) / `g6.xlarge` (L4) · GCP `n1-standard-4` + T4 / `g2-standard-4` (L4) · Azure `NC4as_T4_v3` (T4) |
-| 約略月費（雲端） | USD 350–500 |
-| 自架硬體（一次性） | USD 5,000–8,000 |
+| 項目               | 規格                                                                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| GPU                | **NVIDIA T4 16GB** 或 **NVIDIA L4 24GB**（推薦 L4，能效跟推論吞吐都更好）                                              |
+| CPU                | 8 vCPU（Intel Xeon Silver / AMD EPYC 7xx3 同級）                                                                       |
+| RAM                | 32 GB DDR4/DDR5 ECC                                                                                                    |
+| 系統碟             | 100 GB NVMe SSD                                                                                                        |
+| 工作碟             | 200 GB NVMe SSD（給 `JOBS_DIR` + `MODEL_CACHE_DIR`）                                                                   |
+| 網路               | 1 Gbps                                                                                                                 |
+| 雲端對應           | AWS `g4dn.xlarge` (T4) / `g6.xlarge` (L4) · GCP `n1-standard-4` + T4 / `g2-standard-4` (L4) · Azure `NC4as_T4_v3` (T4) |
+| 約略月費（雲端）   | USD 350–500                                                                                                            |
+| 自架硬體（一次性） | USD 5,000–8,000                                                                                                        |
 
 ### Tier 2 — 標準 production
 
 **適用**：部門級平台、每日 100–500 jobs、需要 < 2 分鐘啟動穩定性。
 
-| 項目 | 規格 |
-|---|---|
-| GPU | **NVIDIA L4 24GB** ×1 或 **NVIDIA A10G 24GB** |
-| CPU | 16 vCPU |
-| RAM | 64 GB DDR5 ECC |
-| 系統碟 | 200 GB NVMe |
-| 工作碟 | 500 GB NVMe RAID-1（資料安全） |
-| 網路 | 10 Gbps（高峰多人同時上傳） |
-| 雲端對應 | AWS `g5.xlarge` (A10G) / `g6.2xlarge` (L4) · GCP `g2-standard-8` (L4) · Azure `NV12ads_A10_v5` |
-| 約略月費（雲端） | USD 750–1,200 |
-| 自架硬體（一次性） | USD 12,000–18,000 |
+| 項目               | 規格                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| GPU                | **NVIDIA L4 24GB** ×1 或 **NVIDIA A10G 24GB**                                                  |
+| CPU                | 16 vCPU                                                                                        |
+| RAM                | 64 GB DDR5 ECC                                                                                 |
+| 系統碟             | 200 GB NVMe                                                                                    |
+| 工作碟             | 500 GB NVMe RAID-1（資料安全）                                                                 |
+| 網路               | 10 Gbps（高峰多人同時上傳）                                                                    |
+| 雲端對應           | AWS `g5.xlarge` (A10G) / `g6.2xlarge` (L4) · GCP `g2-standard-8` (L4) · Azure `NV12ads_A10_v5` |
+| 約略月費（雲端）   | USD 750–1,200                                                                                  |
+| 自架硬體（一次性） | USD 12,000–18,000                                                                              |
 
 ### Tier 3 — 高吞吐 / 批次處理
 
 **適用**：企業整合、每日 1000+ jobs、含長影片、多 worker 並行。
 
-| 項目 | 規格 |
-|---|---|
-| GPU | **NVIDIA L40S 48GB** ×1–2 或 **NVIDIA A100 40/80GB** |
-| CPU | 32+ vCPU |
-| RAM | 128 GB DDR5 ECC |
-| 系統碟 | 500 GB NVMe |
-| 工作碟 | 2 TB NVMe RAID-10 |
-| 網路 | 10 Gbps × 2 NIC LACP（含 bonding） |
-| 雲端對應 | AWS `g6e.2xlarge` (L40S) / `p4d.24xlarge` (8× A100 40GB) · GCP `a2-highgpu-1g` (A100) · Azure `ND_A100_v4` |
-| 約略月費（雲端） | USD 2,500–8,000 |
-| 自架硬體（一次性） | USD 40,000–80,000+ |
+| 項目               | 規格                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| GPU                | **NVIDIA L40S 48GB** ×1–2 或 **NVIDIA A100 40/80GB**                                                       |
+| CPU                | 32+ vCPU                                                                                                   |
+| RAM                | 128 GB DDR5 ECC                                                                                            |
+| 系統碟             | 500 GB NVMe                                                                                                |
+| 工作碟             | 2 TB NVMe RAID-10                                                                                          |
+| 網路               | 10 Gbps × 2 NIC LACP（含 bonding）                                                                         |
+| 雲端對應           | AWS `g6e.2xlarge` (L40S) / `p4d.24xlarge` (8× A100 40GB) · GCP `a2-highgpu-1g` (A100) · Azure `ND_A100_v4` |
+| 約略月費（雲端）   | USD 2,500–8,000                                                                                            |
+| 自架硬體（一次性） | USD 40,000–80,000+                                                                                         |
 
 **多 worker 部署**：跑多個 backend container，每個用 `docker-compose.gpu.yml` 的 `device_ids: ['0']` / `['1']` 指定獨佔的 GPU，前面放 nginx upstream 做 round-robin。
 
@@ -329,16 +327,16 @@ flowchart TD
 
 **適用**：法規 / 政策禁止 GPU、極緊預算、可接受長等待時間。
 
-| 項目 | 規格 |
-|---|---|
-| CPU | 雙路 **Intel Xeon Gold 6448Y**（含 AMX 指令集，對 ML 推論有實質加速）或 **AMD EPYC 9354**（32 core × 2） |
-| RAM | 128 GB DDR5 ECC（large-v3 載入需要 ~10 GB） |
-| 系統碟 | 200 GB NVMe |
-| 工作碟 | 500 GB NVMe |
-| 網路 | 10 Gbps |
-| 雲端對應 | AWS `c7i.8xlarge`（Sapphire Rapids + AMX）· GCP `c3-standard-44` · Azure `Standard_D32s_v6` |
-| 約略月費（雲端） | USD 600–900 |
-| 自架硬體（一次性） | USD 8,000–15,000 |
+| 項目               | 規格                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| CPU                | 雙路 **Intel Xeon Gold 6448Y**（含 AMX 指令集，對 ML 推論有實質加速）或 **AMD EPYC 9354**（32 core × 2） |
+| RAM                | 128 GB DDR5 ECC（large-v3 載入需要 ~10 GB）                                                              |
+| 系統碟             | 200 GB NVMe                                                                                              |
+| 工作碟             | 500 GB NVMe                                                                                              |
+| 網路               | 10 Gbps                                                                                                  |
+| 雲端對應           | AWS `c7i.8xlarge`（Sapphire Rapids + AMX）· GCP `c3-standard-44` · Azure `Standard_D32s_v6`              |
+| 約略月費（雲端）   | USD 600–900                                                                                              |
+| 自架硬體（一次性） | USD 8,000–15,000                                                                                         |
 
 > **重要**：CPU-only server **不要預設 `large-v3`**。30 分鐘影片要 5 小時，使用者等不下去。`.env` 設 `DEFAULT_MODEL=medium`，UI 上 dropdown 也應該調整為不顯示 `large-v3`（或加強提示文字）。
 
@@ -346,12 +344,12 @@ flowchart TD
 
 每個 job 工作目錄的內容跟大小：
 
-| 檔案 | 大小（粗略） |
-|---|---|
-| `upload.<ext>` | 原始上傳大小。10 min 1080p mp4 ≈ 200 MB；60 min 1080p mp4 ≈ 1.2 GB |
-| `audio.wav` | 16 kHz mono PCM ≈ **2 MB / 分鐘**。60 min 影片 ≈ 120 MB |
-| `output.srt` + `output.txt` + `output.json` | 合計 < 100 KB |
-| `job.json` 狀態快照 | < 1 KB |
+| 檔案                                        | 大小（粗略）                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| `upload.<ext>`                              | 原始上傳大小。10 min 1080p mp4 ≈ 200 MB；60 min 1080p mp4 ≈ 1.2 GB |
+| `audio.wav`                                 | 16 kHz mono PCM ≈ **2 MB / 分鐘**。60 min 影片 ≈ 120 MB            |
+| `output.srt` + `output.txt` + `output.json` | 合計 < 100 KB                                                      |
+| `job.json` 狀態快照                         | < 1 KB                                                             |
 
 **容量估算公式**：
 
@@ -363,14 +361,14 @@ flowchart TD
 
 **模型權重 cache**（`MODEL_CACHE_DIR`）：
 
-| 模型 | 權重大小 |
-|---|---|
-| `tiny` | ~75 MB |
-| `small` | ~500 MB |
-| `medium` | ~1.5 GB |
-| `large-v3` | ~3 GB |
-| Silero VAD | ~50 MB |
-| 全部都載 | ~5.5 GB |
+| 模型       | 權重大小 |
+| ---------- | -------- |
+| `tiny`     | ~75 MB   |
+| `small`    | ~500 MB  |
+| `medium`   | ~1.5 GB  |
+| `large-v3` | ~3 GB    |
+| Silero VAD | ~50 MB   |
+| 全部都載   | ~5.5 GB  |
 
 模型 cache 一次下載永久使用，不算進工作目錄 quota。
 
@@ -384,18 +382,19 @@ flowchart TD
 ### 監控 / 可觀測性
 
 平台自帶 `GET /api/health` 回傳：
+
 - `jobs_dir_free_bytes`：工作碟剩餘空間
 - `model_cache_present`：模型權重是否已下載
 
 production 部署建議再加上：
 
-| 指標 | 工具 / 來源 |
-|---|---|
-| GPU 使用率 / VRAM / 溫度 | `dcgm-exporter` → Prometheus → Grafana |
-| Container CPU / RAM | `cAdvisor` |
+| 指標                         | 工具 / 來源                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| GPU 使用率 / VRAM / 溫度     | `dcgm-exporter` → Prometheus → Grafana                                                  |
+| Container CPU / RAM          | `cAdvisor`                                                                              |
 | Job 數 / 排隊深度 / 處理時間 | 自行加 Prometheus metrics endpoint（目前未內建，是 [openspec 列出的 future change](#)） |
-| 錯誤率 | 後端 log 解析 `failed` 計數 |
-| 上傳 / 下載延遲 | reverse proxy access log 或 APM（Datadog / New Relic） |
+| 錯誤率                       | 後端 log 解析 `failed` 計數                                                             |
+| 上傳 / 下載延遲              | reverse proxy access log 或 APM（Datadog / New Relic）                                  |
 
 ### 高可用（HA）
 
@@ -417,6 +416,7 @@ production 部署建議再加上：
 > - 預算極緊 / 政策禁 GPU → **Tier 4 CPU only**，必須改用 `medium`、放棄 `large-v3`
 >
 > **常見的誤判**：
+>
 > - 高估「我只是內部用」需要的等級 → Tier 1 / L4 通常就夠
 > - 低估儲存：高峰並發 10 個 1 GB 上傳，工作碟瞬間吃掉 12 GB
 > - 用 Mac mini / iMac 當 server：Docker 永遠走不到 GPU（見[關於 Docker 跟 GPU](#關於-docker-跟-gpu)）
@@ -476,10 +476,10 @@ docker compose -f infra/docker-compose.yml exec backend \
 
 ## 部署情境
 
-| 情境 | 啟動指令 | 後端 image |
-|---|---|---|
-| Mac M-series 開發（無 GPU） | `docker compose -f infra/docker-compose.yml up -d` | `python:3.11-slim`（CPU、arm64） |
-| Ubuntu 無 GPU | `docker compose -f infra/docker-compose.yml up -d` | `python:3.11-slim`（CPU、amd64） |
+| 情境                                             | 啟動指令                                                                           | 後端 image                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Mac M-series 開發（無 GPU）                      | `docker compose -f infra/docker-compose.yml up -d`                                 | `python:3.11-slim`（CPU、arm64）               |
+| Ubuntu 無 GPU                                    | `docker compose -f infra/docker-compose.yml up -d`                                 | `python:3.11-slim`（CPU、amd64）               |
 | Ubuntu + NVIDIA GPU + `nvidia-container-toolkit` | `docker compose -f infra/docker-compose.yml -f infra/docker-compose.gpu.yml up -d` | `nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04` |
 
 預設 image 是 multi-arch，同一個 compose 檔 M1 跟 Ubuntu 都能跑。GPU override 會切到 CUDA image 並把所有 NVIDIA 裝置接給 container。
@@ -494,12 +494,12 @@ docker compose -f infra/docker-compose.yml exec backend \
 
 **Docker 不是完整虛擬化（不是 VMware / VirtualBox 那種模擬整台機器）**，它是 **OS-level container**——同 host 共用 kernel，process 只是被隔離在 cgroup / namespace 裡。GPU 是否可用，取決於作業系統能不能把 GPU 直通給 container。
 
-| 環境 | GPU 可用？ | 機制 | 效能損失 |
-|---|---|---|---|
-| **Linux + NVIDIA + Docker** | ✅ | [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) 把 driver + device 直通 | < 5% |
-| **Linux + AMD + Docker** | ⚠️ 部分 | ROCm passthrough（`--device=/dev/kfd --device=/dev/dri`） | 看 driver 支援度 |
-| **macOS (M1/M2/M3) + Docker Desktop** | ❌ | Docker Desktop 內部跑 Linux VM（HyperKit / Apple VZ.framework），**Metal GPU 不接給 VM** | 強制 CPU only |
-| **Windows + NVIDIA + Docker Desktop** | ✅ | WSL2 + [CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/index.html) | < 10% |
+| 環境                                  | GPU 可用？ | 機制                                                                                                                                            | 效能損失         |
+| ------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Linux + NVIDIA + Docker**           | ✅         | [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) 把 driver + device 直通 | < 5%             |
+| **Linux + AMD + Docker**              | ⚠️ 部分    | ROCm passthrough（`--device=/dev/kfd --device=/dev/dri`）                                                                                       | 看 driver 支援度 |
+| **macOS (M1/M2/M3) + Docker Desktop** | ❌         | Docker Desktop 內部跑 Linux VM（HyperKit / Apple VZ.framework），**Metal GPU 不接給 VM**                                                        | 強制 CPU only    |
+| **Windows + NVIDIA + Docker Desktop** | ✅         | WSL2 + [CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/index.html)                                                                    | < 10%            |
 
 **關鍵差異**：Linux 上 container 跟 host 共用同一個 kernel，NVIDIA driver 在 host 上，container 透過綁定 mount 直接呼叫——CUDA call 就是 syscall，效能幾乎無損。Mac 上 Docker Desktop 其實是「在 Mac 上跑一個 Linux 虛擬機，再在那個 VM 裡跑 container」，Mac 的 GPU 屬於 host hypervisor，不會接給 VM、更不會接給 container。
 
@@ -527,20 +527,20 @@ NVIDIA Container Toolkit 做的事情很簡單：
 
 完整列表見 `.env.example`。重點整理：
 
-| 變數 | 預設 | 說明 |
-|---|---|---|
-| `MAX_UPLOAD_MB` | `0` | `0` = disk-aware（每個上傳上限 = `free_disk / 3`）；正整數 = 硬上限（MB） |
-| `MAX_DURATION_MIN` | `0` | `0` = 不檢查長度；正整數 = 拒絕音訊長度超過該分鐘數 |
-| `JOB_TIMEOUT_SECONDS` | `7200` | 單 job 轉錄逾時（秒）。`0` 關閉。預設 2 hr 避免卡死的 job 擋住佇列 |
-| `RETENTION_SECONDS` | `3600` | 完成的 job 多久後自動清除（秒） |
-| `DEFAULT_MODEL` | `medium` | 使用者沒選時用的模型（接受 `tiny`/`base`/`small`/`medium`/`large-v3`） |
-| `WHISPER_VAD_ENABLED` | `true` | Silero VAD。只有極輕聲音訊被誤刪時才設 `false` |
-| `SUB_MAX_CHARS_PER_LINE` | `42` | 每行字幕最大寬度（CJK 字算 2、其他算 1） |
-| `SUB_MAX_LINES_PER_CUE` | `2` | 每個 cue 最多幾行 |
-| `SUB_MAX_CUE_SECONDS` | `7.0` | 單 cue 最長秒數 |
-| `SUB_MIN_CUE_SECONDS` | `1.0` | 微短 cue 合併閾值 |
-| `SUB_MIN_GAP_MS` | `100` | cue 間最小間隙（毫秒） |
-| `CORS_ALLOW_ORIGINS` | `http://localhost:5173,http://localhost` | 允許的前端 origin，逗號分隔 |
+| 變數                     | 預設                                     | 說明                                                                      |
+| ------------------------ | ---------------------------------------- | ------------------------------------------------------------------------- |
+| `MAX_UPLOAD_MB`          | `0`                                      | `0` = disk-aware（每個上傳上限 = `free_disk / 3`）；正整數 = 硬上限（MB） |
+| `MAX_DURATION_MIN`       | `0`                                      | `0` = 不檢查長度；正整數 = 拒絕音訊長度超過該分鐘數                       |
+| `JOB_TIMEOUT_SECONDS`    | `7200`                                   | 單 job 轉錄逾時（秒）。`0` 關閉。預設 2 hr 避免卡死的 job 擋住佇列        |
+| `RETENTION_SECONDS`      | `3600`                                   | 完成的 job 多久後自動清除（秒）                                           |
+| `DEFAULT_MODEL`          | `medium`                                 | 使用者沒選時用的模型（接受 `tiny`/`base`/`small`/`medium`/`large-v3`）    |
+| `WHISPER_VAD_ENABLED`    | `true`                                   | Silero VAD。只有極輕聲音訊被誤刪時才設 `false`                            |
+| `SUB_MAX_CHARS_PER_LINE` | `42`                                     | 每行字幕最大寬度（CJK 字算 2、其他算 1）                                  |
+| `SUB_MAX_LINES_PER_CUE`  | `2`                                      | 每個 cue 最多幾行                                                         |
+| `SUB_MAX_CUE_SECONDS`    | `7.0`                                    | 單 cue 最長秒數                                                           |
+| `SUB_MIN_CUE_SECONDS`    | `1.0`                                    | 微短 cue 合併閾值                                                         |
+| `SUB_MIN_GAP_MS`         | `100`                                    | cue 間最小間隙（毫秒）                                                    |
+| `CORS_ALLOW_ORIGINS`     | `http://localhost:5173,http://localhost` | 允許的前端 origin，逗號分隔                                               |
 
 ---
 
