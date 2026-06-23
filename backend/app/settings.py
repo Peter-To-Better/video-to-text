@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     job_timeout_seconds: int = 7200
 
     # Whisper
-    default_model: str = "medium"
+    default_model: str = "large-v3-turbo"
     whisper_vad_enabled: bool = True
 
     # Storage

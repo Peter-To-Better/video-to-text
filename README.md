@@ -157,29 +157,46 @@ stateDiagram-v2
 
 ## 模型完整比較
 
-Whisper 釋出了 5 個尺寸的模型。本平台**伺服器接受全部 5 個**，但 UI dropdown 只顯示 `medium` 跟 `large-v3`（一般使用者不需要再下三個選項）。要用 `tiny` / `base` / `small` 可以透過 `.env` 設定 `DEFAULT_MODEL`。
+Whisper 原始有 5 個尺寸，OpenAI 在 2024 年 10 月額外推出 `large-v3-turbo`（精簡版 large-v3，速度快 2–3 倍、準確度幾乎持平）。本平台**伺服器接受下表所有型號**，但 UI dropdown 只顯示 `medium` 跟 `large-v3-turbo` 跟 `large-v3`。要用 `tiny` / `base` / `small` / `distil-large-v3` 可以透過 `.env` 設定 `DEFAULT_MODEL`。
 
-| 模型       | 權重大小 | 記憶體需求 | CPU 速度 (M1) | GPU 速度 (RTX 3090) | 中文準確度          | 英文準確度          | 預設曝光於 UI |
-| ---------- | -------- | ---------- | ------------- | ------------------- | ------------------- | ------------------- | ------------- |
-| `tiny`     | ~75 MB   | ~1 GB      | ~10× 即時     | ~50× 即時           | 差（WER ~50%）      | 中（WER ~15%）      | ❌ 需透過 env |
-| `base`     | ~140 MB  | ~1.5 GB    | ~7× 即時      | ~40× 即時           | 一般（WER ~35%）    | 不錯（WER ~10%）    | ❌ 需透過 env |
-| `small`    | ~500 MB  | ~2 GB      | ~3× 即時      | ~25× 即時           | 不錯（WER ~20%）    | 好（WER ~8%）       | ❌ 需透過 env |
-| `medium`   | ~1.5 GB  | ~5 GB      | ~1× 即時      | ~12× 即時           | **好**（WER ~12%）  | **很好**（WER ~6%） | ✅ 預設       |
-| `large-v3` | ~3 GB    | ~10 GB     | ~0.1× 即時    | ~5× 即時            | **頂級**（WER ~7%） | **頂級**（WER ~4%） | ✅ 高品質選項 |
+| 模型                  | 發布日期    | 權重大小 | 記憶體需求 | CPU 速度 (Xeon E5) | GPU 速度 (RTX 3090) | 中文準確度           | 英文準確度            | 備註                    |
+| --------------------- | ----------- | -------- | ---------- | ------------------ | ------------------- | -------------------- | --------------------- | ----------------------- |
+| `tiny`                | 2022-09     | ~75 MB   | ~1 GB      | ~5× 即時           | ~50× 即時           | 差（WER ~50%）       | 中（WER ~15%）        | demo / 邊緣裝置用       |
+| `base`                | 2022-09     | ~140 MB  | ~1.5 GB    | ~4× 即時           | ~40× 即時           | 一般（WER ~35%）     | 不錯（WER ~10%）      | demo 用                 |
+| `small`               | 2022-09     | ~500 MB  | ~2 GB      | ~2× 即時           | ~25× 即時           | 不錯（WER ~20%）     | 好（WER ~8%）         | 純英文甜蜜點            |
+| `medium`              | 2022-09     | ~1.5 GB  | ~5 GB      | ~0.5× 即時         | ~12× 即時           | **好**（WER ~12%）   | **很好**（WER ~6%）   | CPU 預設推薦            |
+| `distil-large-v3`     | 2023-11     | ~1.5 GB  | ~6 GB      | ~0.3× 即時         | ~8× 即時            | **好**（WER ~8%）    | **頂級**（WER ~4.5%） | large-v3 蒸餾版，小且快 |
+| `large-v3-turbo` ⭐   | **2024-10** | ~1.6 GB  | ~6 GB      | ~0.3× 即時         | ~8× 即時            | **頂級**（WER ~7%）  | **頂級**（WER ~4.1%） | **CPU 部署首選**        |
+| `large-v3`            | 2023-11     | ~3 GB    | ~10 GB     | ~0.1× 即時         | ~5× 即時            | **頂級**（WER ~7%）  | **頂級**（WER ~4%）   | 品質最高，速度最慢      |
 
-**速度欄位是「× 即時」**：例如 `medium` CPU `~1× 即時` = 10 分鐘音訊大約跑 10 分鐘；`large-v3` CPU `~0.1× 即時` = 10 分鐘音訊大約跑 100 分鐘。
+**速度欄位是「× 即時」**：`0.5× 即時` = 10 分鐘音訊大約跑 20 分鐘；`0.1× 即時` = 10 分鐘音訊要跑 100 分鐘。Xeon E5-2650 v4 的數字是根據 48 執行緒 CPU-only 估算，比 M1 慢但比一般筆電快。
 
-**WER（Word Error Rate）** 是字詞錯誤率，越低越好。實際表現會因內容類型（演講 / 訪談 / 戲劇 / 帶口音）差很多，上面只是粗略指標。
+**WER（Word Error Rate）** 是字詞錯誤率，越低越好。實際表現因內容類型（演講 / 訪談 / 帶口音）差很多，上面只是粗略指標。
+
+### 2025–2026 開源競爭格局
+
+> 以下模型在英文 Benchmark 上超越 Whisper，但目前**不支援 faster-whisper**、或中文能力有限，不適合本平台直接替換。列出供參考。
+
+| 模型                      | 英文 WER（HF 排行榜） | 中文支援    | 需要 GPU | 說明                              |
+| ------------------------- | --------------------- | ----------- | -------- | --------------------------------- |
+| NVIDIA Canary-Qwen 2.5B   | 2025-Q1 | **5.63%（榜首）**  | ❌ 英文為主 | ✅ 必要  | 2025 年英文準確度最強             |
+| IBM Granite Speech 3.3 8B | 2025-Q2 | 5.85%（榜二）      | 有限        | ✅ 必要  | 企業級，8B 參數                   |
+| NVIDIA Parakeet TDT 1.1B  | 2024-Q4 | ~18%               | ❌ 純英文   | ✅ 必要  | 速度極快（>2000× 即時），純英文   |
+| Qwen3-ASR（阿里巴巴）     | 2026-01 | 不明               | ✅ 52 語言  | ✅ 必要  | 含中文，生態待成熟                |
+
+**結論**：有中文需求 + CPU-only 部署 → 目前最佳選擇仍是 `large-v3-turbo`。
 
 ### 各模型的關鍵特性
 
-| 模型       | 強項                                                               | 弱項                             |
-| ---------- | ------------------------------------------------------------------ | -------------------------------- |
-| `tiny`     | 極快、可在 Raspberry Pi 跑                                         | 中文幾乎不可用；連專有名詞都會錯 |
-| `base`     | 英文短句堪用                                                       | 中文表現崩潰；長句結構容易亂     |
-| `small`    | 速度跟品質的甜蜜點（純英文內容）                                   | 中文有點吃力，技術術語常拼錯     |
-| `medium`   | **中文已可實用**；CPU 也跑得動；GPU 上很快                         | 對重口音、極快語速、罕見詞彙不穩 |
-| `large-v3` | **目前開源最強**；中英混雜、口音、術語都頂；訓練資料含 2023 年新詞 | 慢、吃 GPU；沒 GPU 跑要等很久    |
+| 模型               | 強項                                                                    | 弱項                                    |
+| ------------------ | ----------------------------------------------------------------------- | --------------------------------------- |
+| `tiny`             | 極快、可在 Raspberry Pi 跑                                              | 中文幾乎不可用；連專有名詞都會錯        |
+| `base`             | 英文短句堪用                                                            | 中文表現崩潰；長句結構容易亂            |
+| `small`            | 速度跟品質的甜蜜點（純英文內容）                                        | 中文有點吃力，技術術語常拼錯            |
+| `medium`           | **中文已可實用**；CPU 也跑得動；GPU 上很快                              | 對重口音、極快語速、罕見詞彙不穩        |
+| `distil-large-v3`  | large-v3 蒸餾版，體積小；英文準確度接近 large-v3                        | 中文稍遜於 large-v3-turbo               |
+| `large-v3-turbo` ⭐ | **CPU 部署甜蜜點**；準確度幾乎追平 large-v3；比 large-v3 快 2–3 倍     | 比 medium 仍慢；首次需下載 ~1.6 GB 權重 |
+| `large-v3`         | **品質絕對最高**；中英混雜、口音、術語都頂；訓練資料含 2023 年後新詞   | 最慢；CPU only 場景除非夜間批次否則太久 |
 
 ---
 
@@ -190,11 +207,13 @@ flowchart TD
     Start{有 NVIDIA GPU?}
     Start -->|有| LargeGPU["large-v3<br/>≈ 5× 即時 · 品質最高 · 無犧牲"]
     Start -->|沒有 CPU only| Content{內容類型?}
-    Content -->|純英文 · 要快| Small["small<br/>≈ 3× 即時 · 英文 WER ~8%"]
-    Content -->|中文 / 中英混雜<br/>要堪用品質| Medium["medium<br/>≈ 1× 即時 · CPU 甜蜜點"]
-    Content -->|品質第一<br/>時間不是問題| LargeCPU["large-v3<br/>+ JOB_TIMEOUT_SECONDS=0<br/>≈ 0.1× 即時 · 10 min 影片 ≈ 1.5–3 hr"]
+    Content -->|純英文 · 要快| Small["small<br/>≈ 2× 即時 · 英文 WER ~8%"]
+    Content -->|中文 / 中英混雜<br/>一般品質| Medium["medium<br/>≈ 0.5× 即時 · CPU 入門點"]
+    Content -->|中文 / 中英混雜<br/>高品質首選| Turbo["large-v3-turbo ⭐<br/>≈ 0.3× 即時 · 準確度近 large-v3"]
+    Content -->|品質絕對第一<br/>時間不是問題| LargeCPU["large-v3<br/>+ JOB_TIMEOUT_SECONDS=0<br/>≈ 0.1× 即時 · 10 min 影片 ≈ 1.5–3 hr"]
 
     style LargeGPU fill:#d4edda,stroke:#155724
+    style Turbo fill:#d4edda,stroke:#155724
     style LargeCPU fill:#fff3cd,stroke:#856404
     style Medium fill:#d1ecf1,stroke:#0c5460
     style Small fill:#d1ecf1,stroke:#0c5460
@@ -204,20 +223,21 @@ flowchart TD
 
 | 情境                                  | 推薦模型                                | 補充設定                      |
 | ------------------------------------- | --------------------------------------- | ----------------------------- |
-| YouTube 影片做字幕（中文 + 英文術語） | `large-v3`（GPU）<br>或 `medium`（CPU） | 留 `WHISPER_VAD_ENABLED=true` |
-| Podcast 逐字稿（單人講話、純中文）    | `medium`                                | 設 `language=zh` 跳過偵測     |
-| 會議錄音逐字稿（多人、口音重）        | `large-v3`                              | 不要關 VAD                    |
-| 教學影片（清晰、慢速、有專業術語）    | `large-v3`                              | 一定用 large-v3，術語很關鍵   |
-| 快速 demo / 測試串接                  | `tiny` 或 `small`                       | `DEFAULT_MODEL=tiny` 跑超快   |
-| 長影片夜間批次（沒人盯）              | `large-v3`                              | `JOB_TIMEOUT_SECONDS=0`       |
-| Raspberry Pi / 邊緣裝置               | `tiny` 或 `base`                        | 注意記憶體                    |
+| YouTube 影片做字幕（中文 + 英文術語） | `large-v3-turbo`（CPU）<br>`large-v3`（GPU） | 留 `WHISPER_VAD_ENABLED=true` |
+| Podcast 逐字稿（單人講話、純中文）    | `large-v3-turbo`                             | 設 `language=zh` 跳過偵測     |
+| 會議錄音逐字稿（多人、口音重）        | `large-v3-turbo` 或 `large-v3`              | 不要關 VAD                    |
+| 教學影片（清晰、慢速、有專業術語）    | `large-v3`                                   | 術語最關鍵時選最強的           |
+| 快速 demo / 測試串接                  | `tiny` 或 `small`                            | `DEFAULT_MODEL=tiny` 跑超快   |
+| 長影片夜間批次（沒人盯）              | `large-v3`                                   | `JOB_TIMEOUT_SECONDS=0`       |
+| Raspberry Pi / 邊緣裝置               | `tiny` 或 `base`                             | 注意記憶體                    |
 
 ### 重點觀察
 
-1. **沒有 GPU 又要中文 → `medium` 是現實選擇**。`large-v3` 在 CPU 上慢到不切實際（除非可以夜間跑）。
+1. **沒有 GPU 又要中文 → `large-v3-turbo` 是新的現實選擇**（2024/10 發布）。準確度幾乎追平 `large-v3`，CPU 速度快 2–3 倍，128 GB RAM 的伺服器完全撐得住。
 2. **GPU 上沒理由不用 `large-v3`**。RTX 3090 跑 `large-v3` 是 5× 即時，10 分鐘影片只要 2 分鐘。
-3. **`small` 在純英文場景很划算**。中文場景則建議直接跳到 `medium`。
+3. **`small` 在純英文場景很划算**。中文場景則建議直接跳到 `large-v3-turbo`。
 4. **`tiny` / `base` 主要是 demo 用**。真實內容慎用。
+5. **英文榜首（Canary-Qwen / Granite）不適合本平台**。需要 GPU、不支援 faster-whisper、中文能力有限。
 
 ---
 
@@ -339,6 +359,36 @@ flowchart TD
 | 自架硬體（一次性） | USD 8,000–15,000                                                                                         |
 
 > **重要**：CPU-only server **不要預設 `large-v3`**。30 分鐘影片要 5 小時，使用者等不下去。`.env` 設 `DEFAULT_MODEL=medium`，UI 上 dropdown 也應該調整為不顯示 `large-v3`（或加強提示文字）。
+
+#### 實際案例：Xeon E5-2650 v4 雙路伺服器
+
+| 項目 | 規格 |
+| ---- | ---- |
+| CPU | Intel Xeon E5-2650 v4 @ 2.20 GHz × 2（雙路，共 24 核 / 48 執行緒） |
+| RAM | 128 GB DDR4（16 × 8 GB） |
+| 顯示晶片 | Matrox MGA G200EH（BMC 管理晶片，**無法用於 ML 推論**） |
+| GPU | **無**（CPU-only 部署） |
+
+**Matrox MGA G200EH 說明**：這顆晶片是伺服器主機板內建的 BMC 顯示輸出，專供 IPMI / iDRAC 遠端主控台使用，沒有 CUDA / OpenCL 通用運算能力。`lshw -display` 看到它不代表有可用 GPU，faster-whisper 會自動 fallback 到 CPU。
+
+**模型推薦**：
+
+| 選項 | 發布日期 | 理由 |
+| ---- | -------- | ---- |
+| `large-v3-turbo`（**推薦**） | 2024-10 | 準確度幾乎追平 large-v3；CPU 速度快 2–3 倍；128 GB RAM 完全撐得住 |
+| `large-v3` | 2023-11 | 品質絕對最高；夜間批次 / 不趕時間時選這個 |
+| `medium` | 2022-09 | 最快，適合需要快速出稿的場景 |
+
+```bash
+# 切換到 large-v3-turbo（在 .env 設定）
+DEFAULT_MODEL=large-v3-turbo
+
+# 預先下載模型（避免第一次上傳等很久）
+docker compose -f infra/docker-compose.yml exec backend \
+  python -c 'from faster_whisper import WhisperModel; WhisperModel("large-v3-turbo")'
+```
+
+> 48 執行緒可以讓 faster-whisper 的 CPU 矩陣運算平行化，`large-v3` 實際速度會比 `0.1× 即時` 的理論值稍快，但仍是 CPU-only 的數量級。
 
 ### 儲存規劃
 
