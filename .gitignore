@@ -15,8 +15,6 @@ venv/
 .ruff_cache/
 
 # Runtime data
-jobs/
-models/
 /data/
 
 # Env
