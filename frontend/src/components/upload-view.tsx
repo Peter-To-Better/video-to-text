@@ -68,7 +68,7 @@ export function UploadView({ onSubmitted }: UploadViewProps) {
         type="button"
         onClick={handleSubmit}
         disabled={!file || isUploading}
-        className="block w-full rounded-md bg-blue-600 px-4 py-3 font-medium text-white shadow hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+        className="block w-full rounded-md bg-niu px-4 py-3 font-medium text-white shadow hover:bg-niu-dark disabled:cursor-not-allowed disabled:bg-slate-300"
       >
         {isUploading ? "上傳中⋯" : "開始轉錄"}
       </button>

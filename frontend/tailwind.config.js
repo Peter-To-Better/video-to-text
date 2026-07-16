@@ -3,6 +3,14 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      colors: {
+        niu: {
+          DEFAULT: "#1B5898",
+          dark: "#13406E",
+          light: "#2E73B8",
+          muted: "#EBF2FA",
+        },
+      },
       fontFamily: {
         sans: [
           "system-ui",
