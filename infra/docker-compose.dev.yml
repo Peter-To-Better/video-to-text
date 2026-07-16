@@ -1,0 +1,29 @@
+# Development override — live-reloads source changes without rebuilding images.
+#
+# Usage:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d
+#
+# Frontend dev server → http://localhost:5173
+# (host:80 from the base file is still bound but unused in dev mode)
+
+services:
+  backend:
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+    volumes:
+      - jobs-volume:/data/jobs
+      - models-volume:/data/models
+      - ../backend:/app
+
+  frontend:
+    build:
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ../frontend:/app
+      - frontend-modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    environment:
+      BACKEND_URL: http://backend:8000
+
+volumes:
+  frontend-modules:
