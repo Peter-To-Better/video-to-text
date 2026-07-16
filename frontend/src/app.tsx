@@ -24,12 +24,21 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-2xl px-4 py-4">
-          <h1 className="text-lg font-semibold text-slate-900">影片轉字幕</h1>
-          <p className="text-xs text-slate-500">
-            使用開源 Whisper 將影片或音訊轉成 SRT / TXT / JSON 字幕檔
-          </p>
+      <header className="border-b border-niu bg-niu">
+        <div className="mx-auto max-w-2xl px-4 py-3">
+          <div className="flex items-center gap-4">
+            <img
+              src="https://www.niu.edu.tw/var/file/69/1069/img/1143/mlogo.png"
+              alt="國立宜蘭大學"
+              className="h-12 w-auto brightness-0 invert"
+            />
+            <div className="border-l border-white/30 pl-4">
+              <h1 className="text-base font-semibold text-white">影片轉字幕系統</h1>
+              <p className="text-xs text-white/70">
+                使用 Whisper 將影片或音訊轉成 SRT / TXT / JSON 字幕檔
+              </p>
+            </div>
+          </div>
         </div>
       </header>
       <main className="px-4 py-8">

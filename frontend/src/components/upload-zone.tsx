@@ -61,7 +61,7 @@ export function UploadZone({ file, onFileChange, disabled }: UploadZoneProps) {
       className={[
         "rounded-2xl border-2 border-dashed p-10 text-center transition cursor-pointer",
         isDragActive
-          ? "border-blue-500 bg-blue-50"
+          ? "border-niu bg-niu-muted"
           : "border-slate-300 bg-white hover:border-slate-400",
         disabled ? "opacity-50 cursor-not-allowed" : "",
       ].join(" ")}
